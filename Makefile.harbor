@@ -1,0 +1,14 @@
+# Secrets for Harbor. Included from the Makefile after Makefile.kind.
+#
+# The Harbor chart generates new random secrets each time Argo CD renders it,
+# which shows up as permanent drift. This target creates them once per cluster
+# instead, and argo/apps/harbor.yaml refers to them by name.
+
+HARBOR_PASSWORD ?= Harbor12345
+HARBOR          := kubectl --context $(KCTX) -n harbor
+
+.PHONY: harbor_secrets
+
+harbor_secrets:
+	@kubectl --context $(KCTX) create namespace harbor --dry-run=client -o yaml | kubectl --context $(KCTX) apply --server-side -f -
+	@KCTX=$(KCTX) HARBOR_PASSWORD='$(HARBOR_PASSWORD)' ./scripts/harbor-secrets.sh

@@ -1,0 +1,53 @@
+# Harbor registry at http://localhost:9002 (kind maps 30002 to 9002).
+# `make harbor_secrets` creates the harbor-credentials and harbor-token secrets.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: harbor
+  namespace: argocd
+  finalizers:
+  - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://helm.goharbor.io
+    chart: harbor
+    targetRevision: 1.20.0    # Harbor v2.16.0
+    helm:
+      releaseName: harbor
+      valuesObject:
+        # Must match the URL that Docker clients use, because Harbor returns it
+        # as the token service address.
+        externalURL: http://localhost:9002
+        expose:
+          type: nodePort
+          tls:
+            enabled: false
+          nodePort:
+            ports:
+              http:
+                nodePort: 30002
+        # ReadWriteOnce volumes can't be shared during a rolling update.
+        updateStrategy:
+          type: Recreate
+        existingSecretAdminPassword: harbor-credentials
+        existingSecretSecretKey: harbor-credentials
+        core:
+          existingSecret: harbor-credentials
+          existingXsrfSecret: harbor-credentials
+          secretName: harbor-token
+        jobservice:
+          existingSecret: harbor-credentials
+        registry:
+          existingSecret: harbor-credentials
+          credentials:
+            existingSecret: harbor-credentials
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: harbor
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+    - CreateNamespace=true

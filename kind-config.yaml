@@ -1,0 +1,23 @@
+# kind cluster: one control-plane and one worker. `make start` creates it.
+# Port mappings are fixed at creation. To change them, run `make stop` and then
+# `make start`.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: demo-harbour
+nodes:
+- role: control-plane
+  # Default node image for kind v0.32.0.
+  image: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
+  # NodePort = 30000 + (host port - 9000). Argo CD uses 9001, and the other
+  # services use 9002 and up. 127.0.0.1 keeps the UIs off the LAN.
+  extraPortMappings:
+  - containerPort: 30001    # Argo CD
+    hostPort: 9001
+    listenAddress: "127.0.0.1"
+    protocol: TCP
+  - containerPort: 30002    # Harbor
+    hostPort: 9002
+    listenAddress: "127.0.0.1"
+    protocol: TCP
+- role: worker
+  image: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
