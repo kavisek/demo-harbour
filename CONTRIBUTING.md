@@ -4,7 +4,7 @@ Thank you for your interest in contributing.
 
 ## Set Up Your Environment
 
-1. Install the tools listed in the [README](README.md#before-you-begin).
+1. Install the tools listed in the [README](README.md#quickstart).
 1. Clone the repository and start the cluster:
 
    ```sh
