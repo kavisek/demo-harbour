@@ -1,0 +1,11 @@
+version: 2
+updates:
+  # Base images of the sample images.
+  - package-ecosystem: docker
+    directories:
+      - /images/*
+    schedule:
+      interval: weekly
+    groups:
+      base-images:
+        patterns: ["*"]
