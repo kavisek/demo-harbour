@@ -16,7 +16,7 @@ def latest_tag(registry, project, image):
         f"http://{registry}/api/v2.0/projects/{project}/repositories/{image}"
         "/artifacts?with_tag=true&page_size=100"
     )
-    password = os.environ.get("HARBOR_PASSWORD", "Harbor12345")
+    password = os.environ.get("HARBOR_PASSWORD", "harbor")
     token = base64.b64encode(f"admin:{password}".encode()).decode()
     request = urllib.request.Request(url, headers={"Authorization": f"Basic {token}"})
     try:

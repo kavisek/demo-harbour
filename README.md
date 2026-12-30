@@ -56,7 +56,7 @@ To start the cluster and push the sample images, do the following:
    | Service | URL | Sign-in |
    |---|---|---|
    | Argo CD | [localhost:9001](http://localhost:9001) | `argo` / `argo` |
-   | Harbor | [localhost:9002](http://localhost:9002) | `admin` / `Harbor12345` |
+   | Harbor | [localhost:9002](http://localhost:9002) | `admin` / `harbor` |
 
 > **Warning:** These credentials are public defaults, and Argo CD allows
 > anonymous admin access. The ports are reachable only from your computer. Don't

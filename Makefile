@@ -97,7 +97,7 @@ argo_status:
 
 # --- Harbor -------------------------------------------------------------------
 
-HARBOR_PASSWORD ?= Harbor12345
+HARBOR_PASSWORD ?= harbor
 HARBOR          := kubectl --context $(KCTX) -n harbor
 
 .PHONY: harbor_secrets harbor_proxy
