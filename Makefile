@@ -4,6 +4,8 @@
 #   make stop      # delete the cluster and all data in it
 #   make status    # nodes, pods, and Argo CD applications
 #   make ports     # services and the localhost ports they are running on
+#   make images_push   # build the images in images/ and push them to Harbor
+#   make images_list   # images that are in Harbor
 
 CLUSTER := demo-harbour
 
@@ -19,6 +21,7 @@ start:
 	@$(MAKE) --no-print-directory argo_start
 	@$(MAKE) --no-print-directory harbor_secrets
 	@$(MAKE) --no-print-directory argo_deploy
+	@$(MAKE) --no-print-directory harbor_proxy
 	@$(MAKE) --no-print-directory ports
 
 stop: kind_delete
@@ -95,7 +98,7 @@ argo_status:
 HARBOR_PASSWORD ?= Harbor12345
 HARBOR          := kubectl --context $(KCTX) -n harbor
 
-.PHONY: harbor_secrets
+.PHONY: harbor_secrets harbor_proxy
 
 # The Harbor chart generates new random secrets each time Argo CD renders it,
 # which shows up as permanent drift. This target creates them once per cluster
@@ -103,3 +106,37 @@ HARBOR          := kubectl --context $(KCTX) -n harbor
 harbor_secrets:
 	@kubectl --context $(KCTX) create namespace harbor --dry-run=client -o yaml | kubectl --context $(KCTX) apply --server-side -f -
 	@KCTX=$(KCTX) HARBOR_PASSWORD='$(HARBOR_PASSWORD)' ./scripts/harbor-secrets.sh
+
+# Lets pods pull images with the same localhost:9002 names that Docker uses.
+harbor_proxy:
+	@$(HARBOR) apply -f argo/harbor-node-proxy.yaml
+	@$(HARBOR) rollout status daemonset harbor-node-proxy --timeout=300s
+
+# --- Sample images ------------------------------------------------------------
+
+# Each folder in images/ that has a Dockerfile is built and pushed under the
+# folder's name.
+
+REGISTRY ?= localhost:9002
+PROJECT  ?= library
+IMAGES   ?= $(patsubst images/%/Dockerfile,%,$(wildcard images/*/Dockerfile))
+# The commit that the images were built from, with -dirty for uncommitted changes.
+TAG      ?= $(shell git describe --always --dirty --exclude '*')
+
+.PHONY: images_build images_push images_list
+
+images_build:
+	@set -e; for image in $(IMAGES); do \
+	  echo "Building $$image:$(TAG)"; \
+	  docker build -t $(REGISTRY)/$(PROJECT)/$$image:$(TAG) images/$$image; \
+	done
+
+images_push: images_build
+	@printf '%s' '$(HARBOR_PASSWORD)' | docker login $(REGISTRY) -u admin --password-stdin
+	@set -e; for image in $(IMAGES); do \
+	  docker push $(REGISTRY)/$(PROJECT)/$$image:$(TAG); \
+	done
+	@$(MAKE) --no-print-directory images_list
+
+images_list:
+	@HARBOR_PASSWORD='$(HARBOR_PASSWORD)' ./scripts/list-images.sh $(REGISTRY)

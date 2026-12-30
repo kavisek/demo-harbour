@@ -1,0 +1,37 @@
+# Makes Harbor reachable at localhost:9002 on each kind node, so that pods can
+# use the same image names as Docker on the host. Without it, localhost:9002 on a
+# node is the node itself. It listens on the node's loopback address only.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: harbor-node-proxy
+  namespace: harbor
+spec:
+  selector:
+    matchLabels:
+      app: harbor-node-proxy
+  template:
+    metadata:
+      labels:
+        app: harbor-node-proxy
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      tolerations:
+      - operator: Exists
+      containers:
+      - name: socat
+        image: alpine/socat:1.8.0.3
+        args:
+        - TCP-LISTEN:9002,bind=127.0.0.1,fork,reuseaddr
+        - TCP:harbor.harbor.svc.cluster.local:80
+        readinessProbe:
+          exec:
+            command: ["nc", "-z", "127.0.0.1", "9002"]
+          periodSeconds: 3
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            memory: 128Mi

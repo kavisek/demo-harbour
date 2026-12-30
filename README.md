@@ -13,6 +13,7 @@ Install the following tools, and make sure that Docker is running:
 - kind v0.32.0
 - kubectl
 - OpenSSL
+- jq
 
 ## Start the Cluster
 
@@ -41,21 +42,107 @@ To list the services and ports again, run `make ports`.
 If kind reports that a port is already allocated, another cluster or container is
 using port 9001 or 9002. Stop it, and then run `make start` again.
 
-## Push an Image to Harbor
+## Build and Push Images to Harbor
 
-1. Sign in to the registry:
+The `images` directory contains two sample images: `hello-python`, a small HTTP
+server, and `hello-web`, a static web page.
 
-   ```sh
-   docker login localhost:9002 -u admin
-   ```
-
-1. Tag and push an image to the default `library` project:
+1. Build the images and push them to the `library` project:
 
    ```sh
-   docker pull alpine:3.22
-   docker tag alpine:3.22 localhost:9002/library/alpine:3.22
-   docker push localhost:9002/library/alpine:3.22
+   make images_push
    ```
+
+   This command signs Docker in to Harbor. It tags each image with the current
+   Git commit, and adds `-dirty` if you have uncommitted changes. To use a
+   different tag, run `make images_push TAG=v1`.
+
+1. View the images in Harbor:
+
+   ```sh
+   make images_list
+   ```
+
+To add an image, create a directory in `images` that contains a `Dockerfile`.
+The directory name becomes the image name.
+
+## Run an Image on Your Mac
+
+These steps use the `hello-web` image with the tag `v1`.
+
+1. Push the images with a fixed tag:
+
+   ```sh
+   make images_push TAG=v1
+   ```
+
+1. Pull the image from Harbor:
+
+   ```sh
+   docker pull localhost:9002/library/hello-web:v1
+   ```
+
+1. Run the image, and publish it on port 8081:
+
+   ```sh
+   docker run --rm -d --name hello-web -p 127.0.0.1:8081:8080 localhost:9002/library/hello-web:v1
+   ```
+
+1. Send a request:
+
+   ```sh
+   curl http://localhost:8081
+   ```
+
+1. Stop the container:
+
+   ```sh
+   docker stop hello-web
+   ```
+
+## Run an Image in the Cluster
+
+Pods use the same image names as Docker on your Mac. On each node, a proxy
+forwards `localhost:9002` to Harbor. The `library` project is public, so pods
+don't need credentials to pull from it.
+
+These steps use the `hello-python` image with the tag `v1`.
+
+1. Push the images with a fixed tag:
+
+   ```sh
+   make images_push TAG=v1
+   ```
+
+1. Create a deployment and wait until it's ready:
+
+   ```sh
+   kubectl --context kind-demo-harbour create deployment hello-python \
+     --image=localhost:9002/library/hello-python:v1
+   kubectl --context kind-demo-harbour rollout status deployment hello-python
+   ```
+
+1. Forward a local port to the deployment. This command runs until you press
+   Control+C:
+
+   ```sh
+   kubectl --context kind-demo-harbour port-forward deployment/hello-python 8082:8080
+   ```
+
+1. In a second terminal, send a request:
+
+   ```sh
+   curl http://localhost:8082
+   ```
+
+1. Delete the deployment:
+
+   ```sh
+   kubectl --context kind-demo-harbour delete deployment hello-python
+   ```
+
+> **Note:** If you push a change under a tag that a node has already pulled, the
+> node keeps using its cached copy. Use a new tag for each change.
 
 ## Change or Add an Application
 
