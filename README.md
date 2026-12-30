@@ -95,10 +95,11 @@ You can set the following variables:
 | `TAG` | Most recently pushed | The image tag |
 | `PORT` | None | The port on your Mac, for server images |
 
-To run an image with Docker directly, use its full name:
+To run an image with Docker directly, use its full name. Replace `TAG` with a tag
+that `make docker_list` shows:
 
 ```sh
-docker run --rm localhost:9002/library/data-aggregation:v1
+docker run --rm localhost:9002/library/data-aggregation:TAG
 ```
 
 ## Run an Image in the Cluster
