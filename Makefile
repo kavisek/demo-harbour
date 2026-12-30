@@ -4,8 +4,10 @@
 #   make stop      # delete the cluster and all data in it
 #   make status    # nodes, pods, and Argo CD applications
 #   make ports     # services and the localhost ports they are running on
-#   make images_push   # build the images in images/ and push them to Harbor
-#   make images_list   # images that are in Harbor
+#   make docker_build  # build the images in images/
+#   make docker_push   # build the images and push them to Harbor
+#   make docker_list   # images that are in Harbor
+#   make docker_run    # run an image from Harbor: IMAGE=data-aggregation TAG=v1
 
 CLUSTER := demo-harbour
 
@@ -123,20 +125,29 @@ IMAGES   ?= $(patsubst images/%/Dockerfile,%,$(wildcard images/*/Dockerfile))
 # The commit that the images were built from, with -dirty for uncommitted changes.
 TAG      ?= $(shell git describe --always --dirty --exclude '*')
 
-.PHONY: images_build images_push images_list
+# For docker_run. Set PORT only for a server, which must listen on port 8080.
+IMAGE    ?= data-aggregation
+PORT     ?=
 
-images_build:
+.PHONY: docker_build docker_push docker_list docker_run
+
+docker_build:
 	@set -e; for image in $(IMAGES); do \
 	  echo "Building $$image:$(TAG)"; \
 	  docker build -t $(REGISTRY)/$(PROJECT)/$$image:$(TAG) images/$$image; \
 	done
 
-images_push: images_build
+docker_push: docker_build
 	@printf '%s' '$(HARBOR_PASSWORD)' | docker login $(REGISTRY) -u admin --password-stdin
 	@set -e; for image in $(IMAGES); do \
 	  docker push $(REGISTRY)/$(PROJECT)/$$image:$(TAG); \
 	done
-	@$(MAKE) --no-print-directory images_list
+	@$(MAKE) --no-print-directory docker_list
 
-images_list:
+docker_list:
 	@HARBOR_PASSWORD='$(HARBOR_PASSWORD)' ./scripts/list-images.sh $(REGISTRY)
+
+# Uses the most recently pushed tag unless you set TAG.
+docker_run:
+	@HARBOR_PASSWORD='$(HARBOR_PASSWORD)' python3 scripts/docker_run.py $(IMAGE) $(if $(PORT),--port $(PORT)) \
+	  --registry $(REGISTRY) --project $(PROJECT) $(if $(filter file,$(origin TAG)),,--tag $(TAG))

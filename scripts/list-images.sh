@@ -3,7 +3,7 @@
 set -euo pipefail
 
 registry=$1
-row='%-36s %-20s %-10s %s\n'
+row='%-44s %-20s %-10s %s\n'
 
 api() {
   curl -fsS --max-time 10 -u "admin:${HARBOR_PASSWORD}" "http://${registry}/api/v2.0/$1" ||
@@ -12,7 +12,7 @@ api() {
 
 repositories=$(api 'repositories?page_size=100' | jq -r '.[].name')
 if [ -z "$repositories" ]; then
-  echo "Harbor has no images. To add the sample images, run 'make images_push'."
+  echo "Harbor has no images. To add the sample images, run 'make docker_push'."
   exit 0
 fi
 

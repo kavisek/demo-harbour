@@ -14,6 +14,7 @@ Install the following tools, and make sure that Docker is running:
 - kubectl
 - OpenSSL
 - jq
+- Python 3
 
 ## Start the Cluster
 
@@ -44,23 +45,27 @@ using port 9001 or 9002. Stop it, and then run `make start` again.
 
 ## Build and Push Images to Harbor
 
-The `images` directory contains two sample images: `hello-python`, a small HTTP
-server, and `hello-web`, a static web page.
+The `images` directory contains the following sample images:
+
+- `data-aggregation`: a script that creates random sales, totals them by region,
+  and then exits.
+- `hello-python`: a small HTTP server.
+- `hello-web`: a static web page.
 
 1. Build the images and push them to the `library` project:
 
    ```sh
-   make images_push
+   make docker_push
    ```
 
    This command signs Docker in to Harbor. It tags each image with the current
    Git commit, and adds `-dirty` if you have uncommitted changes. To use a
-   different tag, run `make images_push TAG=v1`.
+   different tag, run `make docker_push TAG=v1`.
 
 1. View the images in Harbor:
 
    ```sh
-   make images_list
+   make docker_list
    ```
 
 To add an image, create a directory in `images` that contains a `Dockerfile`.
@@ -68,37 +73,33 @@ The directory name becomes the image name.
 
 ## Run an Image on Your Mac
 
-These steps use the `hello-web` image with the tag `v1`.
+To pull the `data-aggregation` image from Harbor and run it, run the following
+command. It prints the totals and exits:
 
-1. Push the images with a fixed tag:
+```sh
+make docker_run
+```
 
-   ```sh
-   make images_push TAG=v1
-   ```
+To run a server image, set `PORT`. The server must listen on port 8080, and it
+runs until you press Control+C:
 
-1. Pull the image from Harbor:
+```sh
+make docker_run IMAGE=hello-web PORT=8081
+```
 
-   ```sh
-   docker pull localhost:9002/library/hello-web:v1
-   ```
+You can set the following variables:
 
-1. Run the image, and publish it on port 8081:
+| Variable | Default | Description |
+|---|---|---|
+| `IMAGE` | `data-aggregation` | The image name in the `library` project |
+| `TAG` | Most recently pushed | The image tag |
+| `PORT` | None | The port on your Mac, for server images |
 
-   ```sh
-   docker run --rm -d --name hello-web -p 127.0.0.1:8081:8080 localhost:9002/library/hello-web:v1
-   ```
+To run an image with Docker directly, use its full name:
 
-1. Send a request:
-
-   ```sh
-   curl http://localhost:8081
-   ```
-
-1. Stop the container:
-
-   ```sh
-   docker stop hello-web
-   ```
+```sh
+docker run --rm localhost:9002/library/data-aggregation:v1
+```
 
 ## Run an Image in the Cluster
 
@@ -111,7 +112,7 @@ These steps use the `hello-python` image with the tag `v1`.
 1. Push the images with a fixed tag:
 
    ```sh
-   make images_push TAG=v1
+   make docker_push TAG=v1
    ```
 
 1. Create a deployment and wait until it's ready:
